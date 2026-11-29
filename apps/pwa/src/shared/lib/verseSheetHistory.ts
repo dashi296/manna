@@ -24,7 +24,7 @@ const keyOf = (location: Location) => routerKeyOf(location.state) ?? location.hr
 export function openVerseSheetState<T extends RouterState>(
   prev: T,
 ): Omit<T, keyof VerseSheetHistoryState> & VerseSheetHistoryState {
-  // 前のエントリに残った照合用のキーは引き継がない。別のエントリから開いたシートが閉じる遷移と取り違えられる
+  // 前のエントリに残った照合用のキーは引き継がない。開く前でないエントリへ戻る遷移を、閉じる遷移と取り違える
   const { mannaVerseSheet: _marker, mannaVerseSheetFrom: _stale, ...rest } = prev
   const from = routerKeyOf(prev)
   return { ...rest, mannaVerseSheet: true, ...(from ? { mannaVerseSheetFrom: from } : {}) }
