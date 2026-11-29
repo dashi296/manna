@@ -2,43 +2,35 @@
 declare module '@tanstack/react-router' {
   interface HistoryState {
     mannaVerseSheet?: true
-    // シートを開く前のエントリに書き込む ID と、シートのエントリが持つ同じ ID。閉じる遷移の照合に使う
-    mannaVerseSheetOrigin?: string
+    // 開く前のエントリのルーターのキー。閉じる遷移を「そのエントリへ戻る遷移」として照合する
     mannaVerseSheetFrom?: string
   }
 }
 
-type RouterState = {
-  mannaVerseSheet?: true
-  mannaVerseSheetOrigin?: string
-  mannaVerseSheetFrom?: string
-  __TSR_key?: string
-}
+type RouterState = { mannaVerseSheet?: true; mannaVerseSheetFrom?: string; __TSR_key?: string }
 
 export type VerseSheetHistoryState = Pick<RouterState, 'mannaVerseSheet' | 'mannaVerseSheetFrom'>
 
 type Location = { href: string; state: RouterState }
 
-// __TSR_key は router-core が履歴の state に付ける名前なので変えられない。router-core の既定の保存キーと同じ
+// __TSR_key は router-core が履歴の state に付ける名前なので変えられない
 // oxlint-disable-next-line eslint/no-underscore-dangle
-const keyOf = (location: Location) => location.state.__TSR_key ?? location.href
+const routerKeyOf = (state: RouterState) => state.__TSR_key
+// router-core の既定の保存キーと同じ
+const keyOf = (location: Location) => routerKeyOf(location.state) ?? location.href
 
-// シートを開く push の state を作る。開く前のエントリ（今のエントリ）に ID を書き込み、シートにも同じ ID を持たせる。
-// ルーターのキーは、ブラウザの pushState で積まれた履歴（投稿シート）には無く、URL では同じ章の履歴を区別できない
+// シートを開く push の state。開く前のエントリのルーターのキーを持たせる。ブラウザの pushState で
+// 積まれた履歴（投稿シート）にはキーが無いので照合せず、そこから開いたときは従来どおりルーターが位置を復元する
 export function openVerseSheetState<T extends RouterState>(prev: T): T & VerseSheetHistoryState {
-  const origin = Math.random().toString(36).slice(2)
-  window.history.replaceState({ ...window.history.state, mannaVerseSheetOrigin: origin }, '')
-  return { ...prev, mannaVerseSheet: true, mannaVerseSheetFrom: origin }
+  const from = routerKeyOf(prev)
+  return { ...prev, mannaVerseSheet: true, ...(from ? { mannaVerseSheetFrom: from } : {}) }
 }
 
 // シートを閉じる操作は、印のあるエントリから、開く前のエントリそのものへ戻る遷移。
 // 履歴の番号・?comment=・URL では判定しない（番号の無い履歴、範囲外の ?comment=、複数まとめて戻る操作で外れる）
 export function isClosingVerseSheet(from: Location, to: Location) {
-  return (
-    !!from.state.mannaVerseSheet &&
-    from.state.mannaVerseSheetFrom !== undefined &&
-    from.state.mannaVerseSheetFrom === to.state.mannaVerseSheetOrigin
-  )
+  const opener = from.state.mannaVerseSheetFrom
+  return !!from.state.mannaVerseSheet && opener !== undefined && opener === routerKeyOf(to.state)
 }
 
 type RouterEvents = {

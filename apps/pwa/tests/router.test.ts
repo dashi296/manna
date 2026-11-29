@@ -11,9 +11,7 @@ const location = (key: string, index: number, sheet = false) =>
     state: {
       __TSR_key: key,
       __TSR_index: index,
-      ...(sheet
-        ? { mannaVerseSheet: true, mannaVerseSheetFrom: 'o1' }
-        : { mannaVerseSheetOrigin: 'o1' }),
+      ...(sheet ? { mannaVerseSheet: true, mannaVerseSheetFrom: 'k0' } : {}),
     },
   }) as unknown as ParsedLocation
 
