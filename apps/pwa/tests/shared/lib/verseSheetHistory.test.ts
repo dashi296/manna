@@ -48,6 +48,8 @@ describe('isClosingVerseSheet', () => {
       isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', index: 5, search: '?mode=select' })),
     ).toBe(false)
     expect(isClosingVerseSheet(beforeOpen, sheetOpen)).toBe(false)
+    // 同じ章を前に訪れたエントリまで、複数まとめて戻る（history.go(-3) など）
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k-3', index: 1 }))).toBe(false)
   })
 })
 

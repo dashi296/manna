@@ -29,6 +29,10 @@ describe('getRouter', () => {
     })
     expect(restore({ location: before })).toBe(false)
 
+    // ルーター自身の onRendered は latestLocation を見て復元する。戻り先にして、位置を動かさないことを確かめる
+    router.latestLocation = before
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+
     const scrolled = vi.fn()
     document.addEventListener('scroll', scrolled)
     try {
@@ -41,8 +45,10 @@ describe('getRouter', () => {
         hashChanged: false,
       })
       expect(scrolled).toHaveBeenCalled()
+      expect(scrollTo).not.toHaveBeenCalled()
     } finally {
       document.removeEventListener('scroll', scrolled)
+      scrollTo.mockRestore()
     }
   })
 

@@ -21,15 +21,15 @@ const indexOf = (location: Location) => location.state.__TSR_index ?? 0
 // oxlint-disable-next-line eslint/no-underscore-dangle
 const keyOf = (location: Location) => location.state.__TSR_key ?? location.href
 
-// 印のあるエントリから、印の無い同じページの前のエントリへ戻るのが、シートを閉じる操作。
-// 履歴の番号（push で 1 進み、replace では変わらない）で戻る向きかを見る。?comment= の有無では
-// 判定しない（範囲外の ?comment= が付いた章から開いたときも、戻り先に comment が残る）
+// 印のあるエントリから、印の無い同じページのひとつ前のエントリへ戻るのが、シートを閉じる操作。
+// 履歴の番号（push で 1 進み、replace では変わらない）で見る。?comment= の有無では判定しない
+// （範囲外の ?comment= が付いた章から開くと戻り先に残る）。2 つ以上飛ぶのは閉じる操作ではない
 export function isClosingVerseSheet(from: Location, to: Location) {
   return (
     !!from.state.mannaVerseSheet &&
     !to.state.mannaVerseSheet &&
     from.pathname === to.pathname &&
-    indexOf(to) < indexOf(from)
+    indexOf(to) === indexOf(from) - 1
   )
 }
 
