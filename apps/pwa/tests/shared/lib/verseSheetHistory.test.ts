@@ -34,6 +34,13 @@ describe('openVerseSheetState', () => {
     expect(state.mannaVerseSheet).toBe(true)
     expect(state.mannaVerseSheetFrom).toBeUndefined()
   })
+
+  it('前のエントリに残った照合用のキーは引き継がない', () => {
+    expect(openVerseSheetState({ mannaVerseSheetFrom: 'k0' }).mannaVerseSheetFrom).toBeUndefined()
+    expect(
+      openVerseSheetState({ __TSR_key: 'k5', mannaVerseSheetFrom: 'k0' }).mannaVerseSheetFrom,
+    ).toBe('k5')
+  })
 })
 
 describe('isClosingVerseSheet', () => {
@@ -108,6 +115,8 @@ describe('createVerseSheetScrollRule', () => {
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: beforeOpen })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
     expect(rule.shouldRestore({ location: next })).toBe(true)
+    // 割り込まれた閉じる遷移の行き先も、もう止めない
+    expect(rule.shouldRestore({ location: beforeOpen })).toBe(true)
   })
 
   it('閉じたら今の位置を追跡させ、次の遷移には持ち越さない', () => {

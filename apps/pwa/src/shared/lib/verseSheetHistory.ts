@@ -21,9 +21,13 @@ const keyOf = (location: Location) => routerKeyOf(location.state) ?? location.hr
 
 // シートを開く push の state。開く前のエントリのルーターのキーを持たせる。ブラウザの pushState で
 // 積まれた履歴（投稿シート）にはキーが無いので照合せず、そこから開いたときは従来どおりルーターが位置を復元する
-export function openVerseSheetState<T extends RouterState>(prev: T): T & VerseSheetHistoryState {
+export function openVerseSheetState<T extends RouterState>(
+  prev: T,
+): Omit<T, keyof VerseSheetHistoryState> & VerseSheetHistoryState {
+  // 前のエントリに残った照合用のキーは引き継がない。別のエントリから開いたシートが閉じる遷移と取り違えられる
+  const { mannaVerseSheet: _marker, mannaVerseSheetFrom: _stale, ...rest } = prev
   const from = routerKeyOf(prev)
-  return { ...prev, mannaVerseSheet: true, ...(from ? { mannaVerseSheetFrom: from } : {}) }
+  return { ...rest, mannaVerseSheet: true, ...(from ? { mannaVerseSheetFrom: from } : {}) }
 }
 
 // シートを閉じる操作は、印のあるエントリから、開く前のエントリそのものへ戻る遷移。
