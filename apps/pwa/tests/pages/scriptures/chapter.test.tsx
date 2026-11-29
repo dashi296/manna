@@ -642,7 +642,9 @@ describe('ChapterPage', () => {
     expect(call.replace).toBe(true)
     expect(call.state({})).not.toHaveProperty('mannaVerseSheet')
     // 既に付いているマーカーは落とさない（印から開いたエントリのまま差し替える）
-    expect(call.state({ mannaVerseSheet: true })).toMatchObject({ mannaVerseSheet: true })
+    expect(
+      call.state({ mannaVerseSheet: true, mannaVerseSheetFrom: 'k0', __TSR_key: 'k1' }),
+    ).toMatchObject({ mannaVerseSheet: true, mannaVerseSheetFrom: 'k0' })
   })
 
   it('節の行を押すとシート由来のマーカーを履歴 state に載せる', async () => {
@@ -662,7 +664,11 @@ describe('ChapterPage', () => {
 
     const call = navigateSpy.mock.calls.at(-1)![0]
     expect(call.replace).toBe(false)
-    expect(call.state({})).toMatchObject({ mannaVerseSheet: true })
+    // 閉じる遷移を照合できるよう、開く前のエントリのキーも載せる（#212）
+    expect(call.state({ __TSR_key: 'k0' })).toMatchObject({
+      mannaVerseSheet: true,
+      mannaVerseSheetFrom: 'k0',
+    })
   })
 
   it('履歴 state にマーカーがあれば back で戻す', async () => {
