@@ -7,34 +7,45 @@ function at(
   pathname: string,
   {
     key,
+    index,
     sheet = false,
-    search = {},
-  }: { key: string; sheet?: boolean; search?: Record<string, unknown> },
+    search = '',
+  }: { key: string; index: number; sheet?: boolean; search?: string },
 ) {
   return {
     pathname,
-    href: pathname,
-    search,
-    state: { __TSR_key: key, ...(sheet ? { mannaVerseSheet: true as const } : {}) },
+    href: pathname + search,
+    state: {
+      __TSR_key: key,
+      __TSR_index: index,
+      ...(sheet ? { mannaVerseSheet: true as const } : {}),
+    },
   }
 }
 
-const beforeOpen = at(CHAPTER, { key: 'k0' })
-const sheetOpen = at(CHAPTER, { key: 'k1', sheet: true, search: { comment: 7 } })
+const beforeOpen = at(CHAPTER, { key: 'k0', index: 3 })
+const sheetOpen = at(CHAPTER, { key: 'k1', index: 4, sheet: true, search: '?comment=7' })
 
 describe('isClosingVerseSheet', () => {
-  it('印のあるエントリから、印も ?comment= も無い同じページへ戻るのは閉じる操作', () => {
+  it('印のあるエントリから、印の無い同じページの前のエントリへ戻るのは閉じる操作', () => {
     expect(isClosingVerseSheet(sheetOpen, beforeOpen)).toBe(true)
   })
 
-  it('別のページへ移る・印のあるエントリへ移る・?comment= が残るのは閉じる操作ではない', () => {
-    expect(isClosingVerseSheet(sheetOpen, at('/scriptures/bofm/1-ne/4', { key: 'k2' }))).toBe(false)
-    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', sheet: true }))).toBe(false)
+  it('範囲外の ?comment= が付いた章から開いたときも、閉じる操作として扱う', () => {
+    const outOfRange = at(CHAPTER, { key: 'k0', index: 3, search: '?comment=999' })
+    expect(isClosingVerseSheet(sheetOpen, outOfRange)).toBe(true)
+  })
+
+  it('別のページへ移る・印のあるエントリへ移る・前へ進む遷移は閉じる操作ではない', () => {
     expect(
-      isClosingVerseSheet(
-        sheetOpen,
-        at(CHAPTER, { key: 'k2', search: { comment: 7, mode: 'select' } }),
-      ),
+      isClosingVerseSheet(sheetOpen, at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 3 })),
+    ).toBe(false)
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', index: 3, sheet: true }))).toBe(
+      false,
+    )
+    // シートを開いたまま同じ章の別の状態へ push する（選択モードなど）
+    expect(
+      isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', index: 5, search: '?mode=select' })),
     ).toBe(false)
     expect(isClosingVerseSheet(beforeOpen, sheetOpen)).toBe(false)
   })
@@ -73,12 +84,12 @@ describe('createVerseSheetScrollRule', () => {
   it('閉じる遷移の行き先と違う場所を渡されたら、復元する', () => {
     const { rule, router } = setup()
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: beforeOpen })
-    expect(rule.shouldRestore({ location: at(CHAPTER, { key: 'k9' }) })).toBe(true)
+    expect(rule.shouldRestore({ location: at(CHAPTER, { key: 'k9', index: 3 }) })).toBe(true)
   })
 
   it('それ以外の遷移では、いつもどおり復元する', () => {
     const { rule, router } = setup()
-    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
+    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
     expect(rule.shouldRestore({ location: next })).toBe(true)
     router.emit('onBeforeLoad', { toLocation: beforeOpen })
@@ -87,7 +98,7 @@ describe('createVerseSheetScrollRule', () => {
 
   it('閉じる遷移の途中で別の遷移が始まったら、その遷移は復元する', () => {
     const { rule, router } = setup()
-    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
+    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: beforeOpen })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
     expect(rule.shouldRestore({ location: next })).toBe(true)
@@ -112,7 +123,7 @@ describe('createVerseSheetScrollRule', () => {
     const scrolled = vi.fn()
     document.addEventListener('scroll', scrolled)
     try {
-      const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
+      const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
       router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
       router.emit('onRendered', { fromLocation: sheetOpen, toLocation: next })
       expect(scrolled).not.toHaveBeenCalled()

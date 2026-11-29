@@ -11,23 +11,27 @@ export const VERSE_SHEET_MARKER: VerseSheetHistoryState = { mannaVerseSheet: tru
 type Location = {
   pathname: string
   href: string
-  search: object
-  state: VerseSheetHistoryState & { __TSR_key?: string }
+  state: VerseSheetHistoryState & { __TSR_key?: string; __TSR_index?: number }
 }
 
-// 印のあるエントリから、印も ?comment= も無い同じページへ戻るのが、シートを閉じる操作
+// __TSR_key / __TSR_index は router-core が履歴の state に付ける名前なので変えられない
+// oxlint-disable-next-line eslint/no-underscore-dangle
+const indexOf = (location: Location) => location.state.__TSR_index ?? 0
+// router-core の既定の保存キーと同じ
+// oxlint-disable-next-line eslint/no-underscore-dangle
+const keyOf = (location: Location) => location.state.__TSR_key ?? location.href
+
+// 印のあるエントリから、印の無い同じページの前のエントリへ戻るのが、シートを閉じる操作。
+// 履歴の番号（push で 1 進み、replace では変わらない）で戻る向きかを見る。?comment= の有無では
+// 判定しない（範囲外の ?comment= が付いた章から開いたときも、戻り先に comment が残る）
 export function isClosingVerseSheet(from: Location, to: Location) {
   return (
     !!from.state.mannaVerseSheet &&
     !to.state.mannaVerseSheet &&
     from.pathname === to.pathname &&
-    !('comment' in to.search)
+    indexOf(to) < indexOf(from)
   )
 }
-
-// router-core の既定の保存キーと同じ。__TSR_key は router-core が付ける名前なので変えられない
-// oxlint-disable-next-line eslint/no-underscore-dangle
-const keyOf = (location: Location) => location.state.__TSR_key ?? location.href
 
 type RouterEvents = {
   subscribe: (
