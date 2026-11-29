@@ -51,7 +51,7 @@ import { VerseCommentSheet } from '@/widgets/verse-comment-sheet'
 import { ChapterPager, type ChapterTexts } from '@/features/swipe-chapter-navigation'
 import { getCircleUserIds } from '@/entities/user'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
-import { VERSE_SHEET_MARKER, type VerseSheetHistoryState } from '@/shared/lib/verseSheetHistory'
+import { openVerseSheetState, type VerseSheetHistoryState } from '@/shared/lib/verseSheetHistory'
 import type { AvatarStackItem } from '@/shared/ui'
 import { useBookmarkStore } from '@/entities/bookmark'
 import { BookmarkButton } from '@/features/toggle-bookmark'
@@ -786,7 +786,7 @@ function ChapterView({
   const openVerseSheet = (verse: number) => {
     const alreadyOpen = commentVerseForScroll !== undefined
     patchSearch({ comment: verse }, alreadyOpen, (prev) =>
-      alreadyOpen ? prev : { ...prev, ...VERSE_SHEET_MARKER },
+      alreadyOpen ? prev : openVerseSheetState(prev),
     )
   }
   const closeVerseSheet = () => {

@@ -2,35 +2,32 @@
 declare module '@tanstack/react-router' {
   interface HistoryState {
     mannaVerseSheet?: true
+    // 開く前のエントリのキー。閉じる遷移を「そのエントリへ戻る遷移」として照合する
+    mannaVerseSheetFrom?: string
   }
 }
 
-export type VerseSheetHistoryState = { mannaVerseSheet?: true }
-export const VERSE_SHEET_MARKER: VerseSheetHistoryState = { mannaVerseSheet: true }
+type RouterState = { mannaVerseSheet?: true; mannaVerseSheetFrom?: string; __TSR_key?: string }
 
-type Location = {
-  pathname: string
-  href: string
-  state: VerseSheetHistoryState & { __TSR_key?: string; __TSR_index?: number }
-}
+export type VerseSheetHistoryState = Pick<RouterState, 'mannaVerseSheet' | 'mannaVerseSheetFrom'>
 
-// __TSR_key / __TSR_index は router-core が履歴の state に付ける名前なので変えられない
-// oxlint-disable-next-line eslint/no-underscore-dangle
-const indexOf = (location: Location) => location.state.__TSR_index ?? 0
-// router-core の既定の保存キーと同じ
+type Location = { href: string; state: RouterState }
+
+// __TSR_key は router-core が履歴の state に付ける名前なので変えられない。router-core の既定の保存キーと同じ
 // oxlint-disable-next-line eslint/no-underscore-dangle
 const keyOf = (location: Location) => location.state.__TSR_key ?? location.href
 
-// 印のあるエントリから、印の無い同じページのひとつ前のエントリへ戻るのが、シートを閉じる操作。
-// 履歴の番号（push で 1 進み、replace では変わらない）で見る。?comment= の有無では判定しない
-// （範囲外の ?comment= が付いた章から開くと戻り先に残る）。2 つ以上飛ぶのは閉じる操作ではない
+// シートを開く push の state。今のエントリ（開く前）のキーを印に持たせる。
+// ブラウザの pushState で積まれた履歴（投稿シート）にはキーが無いので、URL で代える
+export function openVerseSheetState<T extends RouterState>(prev: T): T & VerseSheetHistoryState {
+  const here = { href: window.location.pathname + window.location.search, state: prev }
+  return { ...prev, mannaVerseSheet: true, mannaVerseSheetFrom: keyOf(here) }
+}
+
+// シートを閉じる操作は、印のあるエントリから、開く前のエントリそのものへ戻る遷移。
+// 履歴の番号や ?comment= では判定しない（番号の無い履歴、範囲外の ?comment=、複数まとめて戻る操作で外れる）
 export function isClosingVerseSheet(from: Location, to: Location) {
-  return (
-    !!from.state.mannaVerseSheet &&
-    !to.state.mannaVerseSheet &&
-    from.pathname === to.pathname &&
-    indexOf(to) === indexOf(from) - 1
-  )
+  return !!from.state.mannaVerseSheet && from.state.mannaVerseSheetFrom === keyOf(to)
 }
 
 type RouterEvents = {

@@ -1,55 +1,70 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
-import { createVerseSheetScrollRule, isClosingVerseSheet } from '@/shared/lib/verseSheetHistory'
+import {
+  createVerseSheetScrollRule,
+  isClosingVerseSheet,
+  openVerseSheetState,
+} from '@/shared/lib/verseSheetHistory'
 
 const CHAPTER = '/scriptures/bofm/1-ne/3'
 
 function at(
   pathname: string,
-  {
-    key,
-    index,
-    sheet = false,
-    search = '',
-  }: { key: string; index: number; sheet?: boolean; search?: string },
+  { key, openedFrom, search = '' }: { key?: string; openedFrom?: string; search?: string },
 ) {
   return {
     pathname,
     href: pathname + search,
     state: {
-      __TSR_key: key,
-      __TSR_index: index,
-      ...(sheet ? { mannaVerseSheet: true as const } : {}),
+      ...(key ? { __TSR_key: key } : {}),
+      ...(openedFrom ? { mannaVerseSheet: true as const, mannaVerseSheetFrom: openedFrom } : {}),
     },
   }
 }
 
-const beforeOpen = at(CHAPTER, { key: 'k0', index: 3 })
-const sheetOpen = at(CHAPTER, { key: 'k1', index: 4, sheet: true, search: '?comment=7' })
+const beforeOpen = at(CHAPTER, { key: 'k0' })
+const sheetOpen = at(CHAPTER, { key: 'k1', openedFrom: 'k0', search: '?comment=7' })
+
+describe('openVerseSheetState', () => {
+  it('今のエントリのキーを印に持たせる', () => {
+    expect(openVerseSheetState({ __TSR_key: 'k0' })).toMatchObject({
+      mannaVerseSheet: true,
+      mannaVerseSheetFrom: 'k0',
+    })
+  })
+
+  it('キーの無い履歴（ブラウザの pushState で積まれたもの）では URL で代える', () => {
+    window.history.replaceState(null, '', `${CHAPTER}?compose=1`)
+    expect(openVerseSheetState({})).toMatchObject({
+      mannaVerseSheetFrom: `${CHAPTER}?compose=1`,
+    })
+  })
+})
 
 describe('isClosingVerseSheet', () => {
-  it('印のあるエントリから、印の無い同じページの前のエントリへ戻るのは閉じる操作', () => {
+  it('印のあるエントリから、開く前のエントリそのものへ戻るのは閉じる操作', () => {
     expect(isClosingVerseSheet(sheetOpen, beforeOpen)).toBe(true)
   })
 
   it('範囲外の ?comment= が付いた章から開いたときも、閉じる操作として扱う', () => {
-    const outOfRange = at(CHAPTER, { key: 'k0', index: 3, search: '?comment=999' })
+    const outOfRange = at(CHAPTER, { key: 'k0', search: '?comment=999' })
     expect(isClosingVerseSheet(sheetOpen, outOfRange)).toBe(true)
   })
 
-  it('別のページへ移る・印のあるエントリへ移る・前へ進む遷移は閉じる操作ではない', () => {
-    expect(
-      isClosingVerseSheet(sheetOpen, at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 3 })),
-    ).toBe(false)
-    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', index: 3, sheet: true }))).toBe(
+  it('キーの無い履歴から開いたときは、URL で照合する', () => {
+    const composer = at(CHAPTER, { search: '?compose=1' })
+    const opened = at(CHAPTER, { key: 'k1', openedFrom: `${CHAPTER}?compose=1` })
+    expect(isClosingVerseSheet(opened, composer)).toBe(true)
+  })
+
+  it('開く前とは別のエントリへ移る遷移は閉じる操作ではない', () => {
+    expect(isClosingVerseSheet(sheetOpen, at('/scriptures/bofm/1-ne/4', { key: 'k2' }))).toBe(false)
+    // 同じ章を前に訪れたエントリまで、複数まとめて戻る（history.go(-3) など）
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k-3' }))).toBe(false)
+    // シートを開いたまま同じ章の別の状態へ push する（選択モードなど）
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', search: '?mode=select' }))).toBe(
       false,
     )
-    // シートを開いたまま同じ章の別の状態へ push する（選択モードなど）
-    expect(
-      isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', index: 5, search: '?mode=select' })),
-    ).toBe(false)
     expect(isClosingVerseSheet(beforeOpen, sheetOpen)).toBe(false)
-    // 同じ章を前に訪れたエントリまで、複数まとめて戻る（history.go(-3) など）
-    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k-3', index: 1 }))).toBe(false)
   })
 })
 
@@ -86,12 +101,12 @@ describe('createVerseSheetScrollRule', () => {
   it('閉じる遷移の行き先と違う場所を渡されたら、復元する', () => {
     const { rule, router } = setup()
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: beforeOpen })
-    expect(rule.shouldRestore({ location: at(CHAPTER, { key: 'k9', index: 3 }) })).toBe(true)
+    expect(rule.shouldRestore({ location: at(CHAPTER, { key: 'k9' }) })).toBe(true)
   })
 
   it('それ以外の遷移では、いつもどおり復元する', () => {
     const { rule, router } = setup()
-    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
+    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
     expect(rule.shouldRestore({ location: next })).toBe(true)
     router.emit('onBeforeLoad', { toLocation: beforeOpen })
@@ -100,7 +115,7 @@ describe('createVerseSheetScrollRule', () => {
 
   it('閉じる遷移の途中で別の遷移が始まったら、その遷移は復元する', () => {
     const { rule, router } = setup()
-    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
+    const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: beforeOpen })
     router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
     expect(rule.shouldRestore({ location: next })).toBe(true)
@@ -125,7 +140,7 @@ describe('createVerseSheetScrollRule', () => {
     const scrolled = vi.fn()
     document.addEventListener('scroll', scrolled)
     try {
-      const next = at('/scriptures/bofm/1-ne/4', { key: 'k2', index: 5 })
+      const next = at('/scriptures/bofm/1-ne/4', { key: 'k2' })
       router.emit('onBeforeLoad', { fromLocation: sheetOpen, toLocation: next })
       router.emit('onRendered', { fromLocation: sheetOpen, toLocation: next })
       expect(scrolled).not.toHaveBeenCalled()

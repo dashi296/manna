@@ -8,7 +8,11 @@ const location = (key: string, index: number, sheet = false) =>
     pathname: CHAPTER,
     href: sheet ? `${CHAPTER}?comment=7` : CHAPTER,
     search: sheet ? { comment: 7 } : {},
-    state: { __TSR_key: key, __TSR_index: index, ...(sheet ? { mannaVerseSheet: true } : {}) },
+    state: {
+      __TSR_key: key,
+      __TSR_index: index,
+      ...(sheet ? { mannaVerseSheet: true, mannaVerseSheetFrom: 'k0' } : {}),
+    },
   }) as unknown as ParsedLocation
 
 describe('getRouter', () => {
@@ -75,6 +79,7 @@ describe('getRouter', () => {
         hashChanged: false,
       }
       router.emit({ type: 'onBeforeLoad', ...event })
+      router.latestLocation = before
       router.emit({ type: 'onRendered', ...event })
       expect(order).toEqual(['router', 'scroll'])
     } finally {
