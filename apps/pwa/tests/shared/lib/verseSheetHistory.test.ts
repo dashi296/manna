@@ -9,34 +9,40 @@ const CHAPTER = '/scriptures/bofm/1-ne/3'
 
 function at(
   pathname: string,
-  { key, openedFrom, search = '' }: { key?: string; openedFrom?: string; search?: string },
+  { key, origin, openedFrom }: { key?: string; origin?: string; openedFrom?: string },
 ) {
   return {
     pathname,
-    href: pathname + search,
+    href: pathname,
     state: {
       ...(key ? { __TSR_key: key } : {}),
+      ...(origin ? { mannaVerseSheetOrigin: origin } : {}),
       ...(openedFrom ? { mannaVerseSheet: true as const, mannaVerseSheetFrom: openedFrom } : {}),
     },
   }
 }
 
-const beforeOpen = at(CHAPTER, { key: 'k0' })
-const sheetOpen = at(CHAPTER, { key: 'k1', openedFrom: 'k0', search: '?comment=7' })
+const beforeOpen = at(CHAPTER, { key: 'k0', origin: 'o1' })
+const sheetOpen = at(CHAPTER, { key: 'k1', openedFrom: 'o1' })
 
 describe('openVerseSheetState', () => {
-  it('今のエントリのキーを印に持たせる', () => {
-    expect(openVerseSheetState({ __TSR_key: 'k0' })).toMatchObject({
-      mannaVerseSheet: true,
-      mannaVerseSheetFrom: 'k0',
+  it('開く前のエントリに ID を書き込み、シートにも同じ ID を持たせる', () => {
+    window.history.replaceState({ __TSR_key: 'k0', other: 1 }, '', CHAPTER)
+    const state = openVerseSheetState({ __TSR_key: 'k0' })
+    expect(state.mannaVerseSheet).toBe(true)
+    expect(state.mannaVerseSheetFrom).toBeTruthy()
+    // 既存の state は残したまま、同じ ID を書き込む
+    expect(window.history.state).toMatchObject({
+      __TSR_key: 'k0',
+      other: 1,
+      mannaVerseSheetOrigin: state.mannaVerseSheetFrom,
     })
   })
 
-  it('キーの無い履歴（ブラウザの pushState で積まれたもの）では URL で代える', () => {
-    window.history.replaceState(null, '', `${CHAPTER}?compose=1`)
-    expect(openVerseSheetState({})).toMatchObject({
-      mannaVerseSheetFrom: `${CHAPTER}?compose=1`,
-    })
+  it('開くたびに別の ID になる', () => {
+    const a = openVerseSheetState({})
+    const b = openVerseSheetState({})
+    expect(a.mannaVerseSheetFrom).not.toBe(b.mannaVerseSheetFrom)
   })
 })
 
@@ -45,25 +51,22 @@ describe('isClosingVerseSheet', () => {
     expect(isClosingVerseSheet(sheetOpen, beforeOpen)).toBe(true)
   })
 
-  it('範囲外の ?comment= が付いた章から開いたときも、閉じる操作として扱う', () => {
-    const outOfRange = at(CHAPTER, { key: 'k0', search: '?comment=999' })
-    expect(isClosingVerseSheet(sheetOpen, outOfRange)).toBe(true)
+  it('ルーターのキーが無い履歴から開いたときも、ID で照合する', () => {
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { origin: 'o1' }))).toBe(true)
   })
 
-  it('キーの無い履歴から開いたときは、URL で照合する', () => {
-    const composer = at(CHAPTER, { search: '?compose=1' })
-    const opened = at(CHAPTER, { key: 'k1', openedFrom: `${CHAPTER}?compose=1` })
-    expect(isClosingVerseSheet(opened, composer)).toBe(true)
+  it('ID を持たない古い形式の印（この変更より前に積まれた履歴）では、閉じる操作とみなさない', () => {
+    const legacy = { pathname: CHAPTER, href: CHAPTER, state: { mannaVerseSheet: true as const } }
+    expect(isClosingVerseSheet(legacy, at(CHAPTER, {}))).toBe(false)
   })
 
   it('開く前とは別のエントリへ移る遷移は閉じる操作ではない', () => {
     expect(isClosingVerseSheet(sheetOpen, at('/scriptures/bofm/1-ne/4', { key: 'k2' }))).toBe(false)
-    // 同じ章を前に訪れたエントリまで、複数まとめて戻る（history.go(-3) など）
+    // 同じ章 URL の別のエントリ（キーの無い履歴を含む）へ、複数まとめて戻る
     expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k-3' }))).toBe(false)
-    // シートを開いたまま同じ章の別の状態へ push する（選択モードなど）
-    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { key: 'k2', search: '?mode=select' }))).toBe(
-      false,
-    )
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, {}))).toBe(false)
+    // 以前に別のシートを開いたエントリ
+    expect(isClosingVerseSheet(sheetOpen, at(CHAPTER, { origin: 'o0' }))).toBe(false)
     expect(isClosingVerseSheet(beforeOpen, sheetOpen)).toBe(false)
   })
 })
