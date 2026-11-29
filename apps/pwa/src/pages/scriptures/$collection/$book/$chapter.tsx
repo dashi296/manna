@@ -51,6 +51,7 @@ import { VerseCommentSheet } from '@/widgets/verse-comment-sheet'
 import { ChapterPager, type ChapterTexts } from '@/features/swipe-chapter-navigation'
 import { getCircleUserIds } from '@/entities/user'
 import { useIsMobile } from '@/shared/hooks/use-mobile'
+import { VERSE_SHEET_MARKER, type VerseSheetHistoryState } from '@/shared/lib/verseSheetHistory'
 import type { AvatarStackItem } from '@/shared/ui'
 import { useBookmarkStore } from '@/entities/bookmark'
 import { BookmarkButton } from '@/features/toggle-bookmark'
@@ -186,17 +187,6 @@ type ChapterSearch = {
   // 開いているコメントシートの節。戻る操作で閉じられるよう URL に載せる
   comment?: number
 }
-
-// PostComposerSheet と同じく、履歴エントリ自身に由来を持たせて back の可否を決める。
-// HistoryState は空インターフェースなので、宣言のマージで項目を足す
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    mannaVerseSheet?: true
-  }
-}
-
-type VerseSheetHistoryState = { mannaVerseSheet?: true }
-const VERSE_SHEET_MARKER: VerseSheetHistoryState = { mannaVerseSheet: true }
 
 // Number() に素通しすると '0x10' が16節、true が1節として通ってしまう。
 // パスの章番号と同じく10進数字だけを受け取る
