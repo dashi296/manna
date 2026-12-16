@@ -729,7 +729,8 @@ function ChapterView({
   const scrolledVerse = useRef<number | undefined>(undefined)
   const isMounted = useRef(false)
   // 併記表示の英文はクライアント側で後から届き、全節の高さが増える。secondaryTexts を
-  // 依存に含めて、届いた後にもう一度位置を合わせ直す（含めないと 300px 以上ずれる）
+  // 依存に含めて、届いた後にもう一度位置を合わせ直す（含めないと 300px 以上ずれる）。
+  // 英文の概要も別のクエリで届き、本文より遅れると節の上が伸びるので同じく含める（#213）
   useEffect(() => {
     if (commentVerseForScroll === undefined) {
       scrolledVerse.current = undefined
@@ -748,10 +749,10 @@ function ChapterView({
     scrolledVerse.current = commentVerseForScroll
 
     target.scrollIntoView({ behavior, block: 'start' })
-    // secondaryTexts は本体では読まないが、英文が届くと高さが変わるので測り直す。
+    // secondaryTexts / secondaryHeading は本体では読まないが、英文が届くと高さが変わるので測り直す。
     // 意図的なトリガ依存（上のコメントの「英文が届いた後の再調整」）
     // oxlint-disable-next-line react/exhaustive-effect-dependencies
-  }, [commentVerseForScroll, secondaryTexts])
+  }, [commentVerseForScroll, secondaryTexts, secondaryHeading])
 
   // 上のスクロール effect より後に置く。effect は宣言順に走るため、マウント時の
   // 1回目（= 直リンクでの位置決め）では isMounted がまだ false になる
