@@ -16,7 +16,7 @@
     "@shadcn/lint": "0.1.0",
     "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
-    "supabase": "^2.100.1"
+    "supabase": "^2.122.1"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
